@@ -1,0 +1,8 @@
+.codex-attachments
+.env
+.venv
+.git
+data
+tests
+**/__pycache__
+dist

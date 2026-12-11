@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, section_heading, source_chip %}
+{% block content %}
+<header class="page-heading"><div><h1>Source health</h1><p>Collector runs, data quality, and Keepa token usage.</p></div><a class="button secondary" href="/api/health">Health JSON {{ icon('arrow') }}</a></header>
+{% if notice == 'replayed' %}<p class="notice" role="status">Work queued for replay.</p>{% endif %}
+<div class="metrics" aria-label="Pipeline summary">
+  <article><span class="metric-icon mint">{{ icon('pulse') }}</span><div><span>Pending raw events</span><strong>{{ health.pending }}</strong></div></article>
+  <article><span class="metric-icon amber">{{ icon('clock') }}</span><div><span>Open dead letters</span><strong>{{ health.dead_count }}</strong></div></article>
+  <article><span class="metric-icon lavender">{{ icon('tag') }}</span><div><span>Keepa tokens spent · 24h</span><strong>{{ '{:,}'.format(health.spent) }}</strong></div></article>
+</div>
+<div class="stack">
+  <section class="panel" aria-labelledby="sources-title">
+    <div class="results-heading"><h2 id="sources-title">Collectors</h2>{% if health.worker_heartbeat %}<span>Worker heartbeat {{ health.worker_heartbeat|int|local_time }}</span>{% endif %}</div>
+    {% if health.sources %}<div class="table-scroll"><table><thead><tr><th>Source</th><th>Status</th><th>Last success</th><th>Pause or failure</th></tr></thead><tbody>
+      {% for source in health.sources %}
+      {% set state = source.health if source.enabled and source.health else ('Waiting' if source.enabled else 'Disabled') %}
+      <tr><td>{{ source_chip(source.source_id, source_names) }}</td><td><span class="pill {{ 'pill-green' if state in ('ok', 'healthy', 'ready') else 'pill-amber' if state in ('degraded', 'failed', 'paused') else 'pill-muted' }}">{{ state|human }}</span></td><td>{{ source.last_success_at|local_time }}</td><td>{% if source.paused_until and source.paused_until > now %}Paused until {{ source.paused_until|local_time }}<br>{% endif %}{{ source.reason or ('Setup requires the owner-approved feed URL.' if source.source_id == 'buywander' and not source.enabled else '—') }}</td></tr>
+      {% endfor %}
+    </tbody></table></div>{% else %}<p class="panel-note">Collector status appears once the worker starts.</p>{% endif %}
+  </section>
+  <section class="panel" aria-labelledby="runs-title">
+    <div class="results-heading"><h2 id="runs-title">Recent runs &amp; canaries</h2></div>
+    {% if health.runs %}<div class="table-scroll"><table><thead><tr><th>Time (PT)</th><th>Source</th><th>Job</th><th>Outcome</th><th>Items</th><th>Field fill</th></tr></thead><tbody>
+      {% for run in health.runs %}<tr><td>{{ run.started_at|local_time }}</td><td>{{ source_chip(run.source_id, source_names) }}</td><td>{{ run.job|human }}</td><td><span class="pill {{ 'pill-green' if run.outcome == 'ok' else 'pill-amber' if run.outcome in ('failed', 'degraded') else 'pill-muted' }}">{{ run.outcome|human }}</span></td><td>{{ run.items_parsed }}</td><td>{% for key, value in run.field_fill.items() %}<span class="field-fill">{{ key|human }} {% if value is number %}{{ (value * 10000 if value <= 1 else value * 100)|pct }}{% else %}{{ value }}{% endif %}</span>{% else %}—{% endfor %}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="panel-note">No collector runs recorded yet.</p>{% endif %}
+  </section>
+  <section class="panel" id="queue" aria-labelledby="queue-title">
+    <div class="results-heading"><h2 id="queue-title">Dead letters</h2></div>
+    {% if health.dead %}<div class="table-scroll"><table><thead><tr><th>Time (PT)</th><th>Source</th><th>Stage and error</th><th>Attempts</th><th></th></tr></thead><tbody>
+      {% for row in health.dead %}<tr><td>{{ row.created_at|local_time }}</td><td>{{ source_chip(row.source_id, source_names) }}</td><td><strong>{{ row.stage|human }} · {{ row.error_class|human }}</strong><small>{{ row.error_detail }}</small></td><td>{{ row.attempts }}</td><td><form method="post" action="/health/replay/{{ row.dead_id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="button secondary">Replay</button></form></td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="panel-note">No open dead letters.</p>{% endif %}
+  </section>
+  <section class="panel" aria-labelledby="tokens-title">
+    <div class="results-heading"><h2 id="tokens-title">Keepa token ledger</h2>{% if health.tokens %}<span>{{ health.tokens[0].tokens_left if health.tokens[0].tokens_left is not none else 'Unknown' }} remaining</span>{% endif %}</div>
+    {% if health.tokens %}<div class="table-scroll"><table><thead><tr><th>Time (PT)</th><th>Endpoint</th><th>Priority</th><th>Spent</th><th>Remaining</th></tr></thead><tbody>
+      {% for row in health.tokens %}<tr><td>{{ row.observed_at|local_time }}</td><td><code>{{ row.endpoint }}</code></td><td>{{ row.priority|human }}</td><td>{{ row.tokens_spent }}</td><td>{{ row.tokens_left if row.tokens_left is not none else '—' }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="panel-note">Keepa requests will appear here.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

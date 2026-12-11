@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <h1>{{ 'Auctions' if is_auction else 'Deals' }}</h1>
+    <p>{{ 'Current bids and your maximum qualifying bids, ordered by close.' if is_auction else 'Qualifying listings ranked against market prices and your watchlist.' }}</p>
+  </div>
+  {% if metrics.last_observation %}<span class="last-observation"><span class="status-dot"></span> Last seen {{ metrics.last_observation|local_time }}</span>{% endif %}
+</header>
+<div class="metrics" aria-label="Market summary">
+  <article><span class="metric-icon mint">{{ icon('tag') }}</span><div><span>Qualifying deals</span><strong>{{ metrics.deals }}</strong></div></article>
+  <article><span class="metric-icon amber">{{ icon('clock') }}</span><div><span>Auctions closing this hour</span><strong>{{ metrics.close_count or 0 }}</strong></div></article>
+  <article><span class="metric-icon lavender">{{ icon('dollar') }}</span><div><span>Best adjusted discount</span><strong>{{ metrics.best_discount|pct }}</strong></div></article>
+</div>
+<section class="panel inventory" aria-label="{{ 'Auction results' if is_auction else 'Deal results' }}">
+  <form method="get" action="/{{ page }}" class="filters" hx-get="/{{ page }}" hx-target="#deal-results" hx-swap="outerHTML" hx-push-url="true">
+    <label class="search-field"><span class="sr-only">Search listings</span>{{ icon('search') }}<input type="search" name="q" value="{{ filters.q }}" placeholder="Search products…" maxlength="100"></label>
+    <label><span class="sr-only">Source</span><select name="source"><option value="">All sources</option>{% for key, name in source_names.items() %}<option value="{{ key }}" {% if filters.source == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    <label><span class="sr-only">Category</span><select name="category"><option value="">All categories</option>{% for key, name in categories.items() %}<option value="{{ key }}" {% if filters.category == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+    {% if not is_auction %}<label><span class="sr-only">Sort by</span><select name="sort">{% for key, value in sorts.items() %}<option value="{{ key }}" {% if filters.sort == key %}selected{% endif %}>{{ value[0] }}</option>{% endfor %}</select></label>{% endif %}
+    <button type="submit" class="button primary">Apply filters</button>
+  </form>
+  {% include 'listing_results.html' %}
+</section>
+{% endblock %}

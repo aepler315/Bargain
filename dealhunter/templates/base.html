@@ -1,0 +1,35 @@
+{% from 'components.html' import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"historyCacheSize":0}'>
+  <link rel="stylesheet" href="{{ url_for('static', path='/dashboard.css') }}">
+  <script src="{{ url_for('static', path='/htmx.min.js') }}" defer></script>
+  <title>{% block title %}{{ (pages | selectattr('0', 'equalto', page) | first)[1] }}{% endblock %} · Spokane Deal Hunter</title>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Dashboard navigation">
+      <a class="brand" href="/deals" aria-label="Spokane Deal Hunter home">
+        <span class="brand-mark" aria-hidden="true">{{ icon('tag') }}</span>
+        <span class="brand-copy"><strong>Deal Hunter</strong><small>Spokane, WA</small></span>
+      </a>
+      <nav aria-label="Main">
+        {% for slug, label, glyph in pages %}
+          <a href="/{{ slug }}" {% if page == slug %}aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
+        {% endfor %}
+      </nav>
+      {% if demo %}<div class="demo-label"><span></span> Sample data</div>{% endif %}
+    </aside>
+    <div class="workspace">
+      <div class="topbar"><a href="/deals">Dashboard</a><span aria-hidden="true">/</span><span>{{ (pages | selectattr('0', 'equalto', page) | first)[1] }}</span><span class="top-location">{{ icon('clock') }} Pacific time</span></div>
+      <main id="main-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+</body>
+</html>

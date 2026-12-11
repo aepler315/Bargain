@@ -1,0 +1,90 @@
+version: 1
+
+defaults:
+  min_baseline_usd: 75
+  min_discount: 0.50              # true landed discount after risk adjustment
+  min_savings_usd: 40
+  min_match_confidence: 0.86
+  allow_unmatched: false          # true lets claimed-retail baselines alert, tagged "unverified"
+  baseline_method: min_median_90_180   # or: median_90 | avg30
+  allowed_conditions: [new, open_box, refurbished, like_new, very_good]
+  closing_soon:
+    offsets_min: [30, 5]
+    require_below_max_bid: true
+    refire_final_on_extension: true
+  global_exclude_keywords:
+    - "for parts"
+    - "not working"
+    - "empty box"
+    - "box only"
+    - "manual only"
+    - "replacement for"
+    - "compatible with"
+
+sources:
+  keepa:          {enabled: true,  min_discount: 0.60, tax_rate: 0.091, buyers_premium: 0.00}
+  bestbuy:        {enabled: true,  tax_rate: 0.091, buyers_premium: 0.00}
+  buywander:      {enabled: false, tos_ack: false, tax_rate: 0.090, buyers_premium: 0.15, pickup_miles_round_trip: 0}
+  bargain_reboot: {enabled: true,  tax_rate: 0.091, buyers_premium: 0.00, delivery_fee_usd: 5.99, free_delivery_over_usd: 35}
+  voltage:        {enabled: true,  tax_rate: 0.090, buyers_premium: 0.08, pickup_miles_round_trip: 0}
+
+categories:
+  ssd:
+    keepa_categories: ["Internal Solid State Drives"]
+    include_keywords: [ssd, nvme, "m.2", "solid state"]
+    exclude_keywords: [enclosure, heatsink, adapter, caddy, "external case", dramless, "dram-less"]
+    include_brands: [samsung, "wd", "western digital", "sk hynix", crucial, kingston, solidigm, sabrent, corsair, seagate]
+    exclude_models: ["NV2", "P3 (?!PLUS)", "SN350", "A400", "BX500"]     # DRAM-less budget lines
+    attr_constraints:
+      capacity_gb: {min: 500}
+      interface: [nvme, sata]
+    min_baseline_usd: 60
+    rules:
+      - key: ssd/high-end-nvme
+        include_keywords: ["990 pro", "980 pro", "sn850x", "p41 platinum", "t500", "p44 pro"]
+        attr_constraints: {capacity_gb: {min: 1000}}
+        min_discount: 0.45
+
+  computer_components:
+    keepa_categories: ["Computer Graphics Cards", "Computer CPU Processors", "Computer Motherboards", "Internal Power Supplies", "Computer Memory"]
+    include_keywords: [gpu, "graphics card", rtx, radeon, ryzen, "core i5", "core i7", "core i9", "core ultra", motherboard, "power supply", psu, ddr4, ddr5]
+    exclude_keywords: [bracket, riser, "fan only", backplate, "cable kit", "thermal pad", waterblock, "io shield"]
+    attr_constraints:
+      psu_watts: {min: 550}
+      ram_total_gb: {min: 16}
+    min_savings_usd: 50
+    rules:
+      - key: computer_components/gpu
+        include_keywords: [rtx, radeon, arc]
+        min_baseline_usd: 200
+        min_discount: 0.40          # GPUs rarely reach 50% while still working
+        min_savings_usd: 100
+
+  car_audio:
+    keepa_categories: ["Car Stereo Receivers", "Car Amplifiers", "Car Subwoofers", "Car Component Speakers"]
+    include_keywords: ["head unit", receiver, carplay, "android auto", amplifier, "mono amp", subwoofer, "component speaker", dsp]
+    exclude_keywords: ["wiring harness", "dash kit", "install kit", "antenna adapter", "remote only", "faceplate only", grille]
+    include_brands: [pioneer, kenwood, alpine, sony, jvc, "rockford fosgate", "jl audio", kicker, focal, hertz, "audio control", skar]
+
+  camping:
+    keepa_categories: ["Camping Tents", "Sleeping Bags", "Camping Sleeping Pads", "Camping Stoves", "Camping Coolers", "Hiking Backpacks"]
+    include_keywords: [tent, "sleeping bag", "sleeping pad", stove, cooler, backpack, "rooftop tent"]
+    exclude_keywords: [footprint, "stuff sack", "repair kit", "stakes only", "rain cover", "replacement pole"]
+    include_brands: [msr, "big agnes", nemo, "therm-a-rest", "sea to summit", jetboil, yeti, rtic, osprey, gregory, coleman, kelty, "mountain hardwear"]
+    allowed_conditions: [new, open_box, like_new, very_good]
+
+  guitar:
+    keepa_categories: ["Electric Guitars", "Acoustic Guitars", "Guitar Effects", "Guitar Amplifiers", "Computer Recording Audio Interfaces"]
+    include_keywords: [guitar, pedal, overdrive, delay, reverb, "combo amp", "amp head", "audio interface", modeler]
+    exclude_keywords: ["gig bag", "hard case", strap, strings, picks, stand, pickguard, poster, "power supply only"]
+    include_brands: [fender, squier, gibson, epiphone, prs, ibanez, yamaha, boss, strymon, "line 6", "neural dsp", "universal audio", focusrite, "electro-harmonix", "tc electronic", "walrus audio"]
+
+  tools:
+    keepa_categories: ["Power Tools", "Power Tool Batteries", "Hand Tool Sets", "Code Readers & Scan Tools"]
+    include_keywords: [drill, impact, "circular saw", "miter saw", grinder, oscillating, battery, "socket set", "wrench set", "scan tool", multimeter, "torque wrench"]
+    exclude_keywords: ["belt clip", "blade only", "charger only", "replacement battery for"]
+    include_brands: [milwaukee, dewalt, makita, bosch, ridgid, ryobi, klein, fluke, gearwrench, tekton, autel, launch, "snap-on"]
+    attr_constraints:
+      battery_ah: {min: 4}
+    closing_soon:
+      offsets_min: [60, 30, 5]

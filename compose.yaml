@@ -1,0 +1,60 @@
+name: spokane-dealhunter
+
+x-common: &common
+  image: spokane-dealhunter:local
+  build:
+    context: .
+    args:
+      DH_INSTALL_EMBEDDINGS: ${DH_INSTALL_EMBEDDINGS:-0}
+  restart: unless-stopped
+  init: true
+
+services:
+  worker:
+    <<: *common
+    command: ["dh", "worker"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DH_RULES: /config/watchlist.yaml
+      DH_DEMO: ${DH_DEMO:-0}
+      TZ: America/Los_Angeles
+    volumes:
+      - ./data:/app/data
+      - ./config:/config:ro
+    healthcheck:
+      test: ["CMD", "dh", "healthcheck"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  app:
+    <<: *common
+    command: ["uvicorn", "dealhunter.web:app", "--host", "0.0.0.0", "--port", "8080"]
+    environment:
+      DH_RULES: /config/watchlist.yaml
+      DH_PASSWORD: ${DH_PASSWORD:-}
+      DH_DEMO: ${DH_DEMO:-0}
+      TZ: America/Los_Angeles
+    volumes:
+      - ./data:/app/data
+      - ./config:/config
+    ports:
+      - "${DH_BIND:-127.0.0.1}:${DH_PORT:-8080}:8080"
+
+  ntfy:
+    profiles: ["notifications"]
+    image: binwiederhier/ntfy:v2.24.0
+    command: ["serve"]
+    restart: unless-stopped
+    environment:
+      NTFY_CACHE_FILE: /var/cache/ntfy/cache.db
+    volumes:
+      - ntfy_cache:/var/cache/ntfy
+    ports:
+      - "${DH_BIND:-127.0.0.1}:${DH_NTFY_PORT:-8081}:80"
+
+volumes:
+  ntfy_cache:

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from 'components.html' import section_heading, source_chip %}
+{% block content %}
+{{ section_heading('Watchlist', 'Edit categories, costs, and the thresholds that qualify a listing.') }}
+{% if error %}<div class="notice error" role="alert"><strong>Rules need attention</strong><pre>{{ error }}</pre></div>{% endif %}
+{% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+<section class="panel editor">
+  <form method="post" action="/rules">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="rule-yaml" class="editor-label"><strong>watchlist.yaml</strong><span>YAML</span></label>
+    <textarea id="rule-yaml" name="yaml" spellcheck="false" autocapitalize="off" autocomplete="off" rows="21" required>{{ yaml }}</textarea>
+    <div class="editor-actions"><button type="submit" name="action" value="validate" class="button secondary">Validate</button><button type="submit" name="action" value="preview" class="button secondary">Dry run</button><button type="submit" name="action" value="save" class="button primary">Save rules</button></div>
+  </form>
+</section>
+{% if preview is defined %}
+<section class="panel preview">
+  <div class="results-heading"><h2>Expected alert volume</h2><span>{{ preview|length }} qualifying {{ 'listing' if preview|length == 1 else 'listings' }}</span></div>
+  <p class="panel-note">This preview applies the edited rules to open listings. Delivery still depends on verification and alert history.</p>
+  {% if preview %}<div class="table-scroll"><table><thead><tr><th>Listing</th><th>Source</th><th>Matched rule</th><th>Adjusted discount</th></tr></thead><tbody>
+  {% for row in preview[:100] %}<tr><td><strong>{{ row.title_raw }}</strong></td><td>{{ source_chip(row.source_id, source_names) }}</td><td>{{ row.rule_key }}</td><td><span class="pill pill-green">{{ row.discount_bps|pct }}</span></td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

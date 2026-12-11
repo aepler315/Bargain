@@ -1,0 +1,54 @@
+{% from 'components.html' import icon, open_link, source_chip %}
+<div id="deal-results" aria-live="polite">
+  <div class="results-heading"><h2>{{ 'Open lots' if is_auction else 'Watchlist results' }}</h2><span>{{ total }} {{ 'lot' if is_auction else 'deal' }}{% if total != 1 %}s{% endif %}</span></div>
+  {% if rows %}
+  <div class="table-scroll">
+    <table class="listing-table">
+      <thead><tr><th scope="col">Listing</th><th scope="col">{{ 'Current bid' if is_auction else 'Landed cost' }}</th><th scope="col">{{ 'Max bid' if is_auction else 'Market baseline' }}</th><th scope="col">{{ 'Closes (Pacific)' if is_auction else 'Adjusted discount' }}</th><th scope="col"><span class="sr-only">Open listing</span></th></tr></thead>
+      <tbody>
+        {% for listing in rows %}
+          <tr>
+            <td class="listing-cell">
+              <div class="listing-item">
+                <span class="item-image item-{{ listing.source_id }}">
+                  {% if listing.image_url|safe_url %}<img src="{{ listing.image_url|safe_url }}" alt="" width="60" height="60" loading="lazy" referrerpolicy="no-referrer">{% else %}{{ icon('box') }}{% endif %}
+                </span>
+                <div>
+                  <div class="item-meta">{{ source_chip(listing.source_id, source_names) }}{% if listing.category_key in categories %}<span class="category-label">{{ categories[listing.category_key] }}</span>{% endif %}</div>
+                  <strong class="item-title">{{ listing.title_raw }}</strong>
+                  <div class="item-state">{{ listing.condition_grade|human }}{% if listing.sale_format != 'fixed' %}<span>·</span>{{ listing.sale_format|human }}{% endif %}</div>
+                  {% if listing.alternatives %}<details class="alternatives"><summary>{{ listing.alternatives|length }} more offer{% if listing.alternatives|length != 1 %}s{% endif %}</summary><ul>{% for offer in listing.alternatives[:8] %}<li>{{ open_link(offer.url, source_names.get(offer.source_id, offer.source_id)) }} <span>{{ offer.landed_cents|money }} landed</span></li>{% endfor %}</ul></details>{% endif %}
+                </div>
+              </div>
+            </td>
+            {% if is_auction %}
+              <td data-label="Current bid"><strong class="number">{{ listing.current_price_cents|money }}</strong><small>{{ (listing.landed_cents|money ~ ' landed') if listing.landed_cents is not none else 'Awaiting valuation' }}{% if listing.bid_count is not none %} · {{ listing.bid_count }} bid{% if listing.bid_count != 1 %}s{% endif %}{% endif %}</small></td>
+              <td data-label="Max bid"><strong class="number">{{ listing.max_bid_cents|money }}</strong><small>{% if listing.max_bid_cents is not none %}{% set headroom = listing.max_bid_cents - listing.current_price_cents %}{% if headroom >= 0 %}{{ headroom|money }} headroom{% set increment = listing.details.bid_increment_cents or listing.bid_increment_cents %}{% if increment and headroom < increment %}<br>Next bid over ceiling{% endif %}{% else %}<span class="text-danger">{{ (-headroom)|money }} over ceiling</span>{% endif %}{% else %}{{ (listing.reason or 'No ceiling')|human }}{% endif %}</small></td>
+              <td data-label="Closes (Pacific)"><span class="pill {% if listing.auction_end_at - now < 3600 %}pill-amber{% else %}pill-muted{% endif %}">{{ listing.auction_end_at|remaining(now) }}</span><small>{{ listing.auction_end_at|local_time }} PT</small></td>
+            {% else %}
+              <td data-label="Landed cost"><strong class="number">{{ listing.landed_cents|money }}</strong><small>{{ listing.current_price_cents|money }} item{% if listing.cost_breakdown %}{% for field, label in [('premium_cents', 'premium'), ('tax_cents', 'tax'), ('fee_cents', 'fees'), ('shipping_cents', 'shipping')] %}{% if listing.cost_breakdown.get(field) %}<br>+ {{ listing.cost_breakdown[field]|money }} {{ label }}{% endif %}{% endfor %}{% elif listing.landed_cents is not none %}<br>+ {{ (listing.landed_cents - listing.current_price_cents)|money }} tax &amp; fees{% endif %}</small></td>
+              <td data-label="Market baseline"><strong class="number">{{ (listing.effective_baseline_cents if listing.effective_baseline_cents is not none else listing.baseline_cents)|money }}</strong><small>{% if listing.baseline_90d_cents and listing.baseline_180d_cents %}90d {{ listing.baseline_90d_cents|money }}<br>180d {{ listing.baseline_180d_cents|money }}{% else %}{{ (listing.details.baseline_source or listing.baseline_source)|human }}{% endif %}</small></td>
+              <td data-label="Adjusted discount"><span class="pill pill-green">{{ listing.discount_bps|pct }} off</span><small>Save {{ listing.savings_cents|money }}<br>{{ listing.adjusted_cents|money }} after risk{% for tag in listing.details.tags or [] %}<br>{{ tag|human }}{% endfor %}{% if listing.source_id == 'keepa' and not listing.verified_at %}<br>Awaiting offer verification{% endif %}</small></td>
+            {% endif %}
+            <td class="listing-actions">{{ open_link(listing.url) }}{% if listing.landed_cents is not none %}<a class="quiet-link" href="/purchases?listing={{ listing.listing_id }}">Log purchase</a>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif filters.q or filters.source or filters.category %}
+    <div class="empty"><div class="empty-icon">{{ icon('search') }}</div><h3>No matches for these filters</h3><p>Try a product model or choose a different source.</p><a class="button secondary" href="/{{ page }}">Clear filters</a></div>
+  {% elif is_auction %}
+    <div class="empty"><div class="empty-icon">{{ icon('clock') }}</div><h3>No open lots</h3><p>Lots appear here after the auction sources run.</p><a class="button secondary" href="/health">View source health</a></div>
+  {% else %}
+    <div class="empty"><div class="empty-icon">{{ icon('tag') }}</div><h3>No qualifying deals</h3><p>Deals appear here after they pass your watchlist and price checks.</p><a class="button secondary" href="/rules">View watchlist</a></div>
+  {% endif %}
+  {% if total > page_size %}
+    {% set encoded = filters|urlencode %}
+    <nav class="paging" aria-label="Result pages">
+      {% if active_page > 1 %}<a class="button secondary" href="/{{ page }}?{{ encoded }}&amp;page={{ active_page - 1 }}">Previous</a>{% endif %}
+      <span>Page {{ active_page }} of {{ (total + page_size - 1) // page_size }}</span>
+      {% if active_page * page_size < total %}<a class="button secondary" href="/{{ page }}?{{ encoded }}&amp;page={{ active_page + 1 }}">Next</a>{% endif %}
+    </nav>
+  {% endif %}
+</div>

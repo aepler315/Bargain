@@ -1,0 +1,12 @@
+.env
+.codex-attachments/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+data/
+config/watchlist.yaml
+dist/
+*.db
+*.db-wal
+*.db-shm

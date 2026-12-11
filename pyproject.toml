@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "spokane-dealhunter"
+version = "0.1.0"
+description = "Local clearance and liquidation deal tracker for Spokane"
+requires-python = ">=3.12"
+dependencies = [
+  "apscheduler>=3.11,<4",
+  "fastapi>=0.115,<1",
+  "httpx[http2]>=0.28,<1",
+  "jinja2>=3.1,<4",
+  "pydantic>=2.10,<3",
+  "pyyaml>=6,<7",
+  "rapidfuzz>=3.10,<4",
+  "selectolax>=0.3,<1",
+  "typer>=0.16,<1",
+  "tzdata>=2025.1",
+  "uvicorn>=0.34,<1",
+]
+
+[project.optional-dependencies]
+embeddings = ["fastembed>=0.6,<1", "sqlite-vec>=0.1.6,<1"]
+
+[project.scripts]
+dh = "dealhunter.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8.3,<10", "ruff>=0.11,<1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["dealhunter"]
+artifacts = ["dealhunter/static/*", "dealhunter/templates/*", "dealhunter/*.sql", "dealhunter/*.yaml"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"watchlist.yaml" = "dealhunter/default-watchlist.yaml"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, open_link, section_heading, source_chip %}
+{% block content %}
+{{ section_heading('Alerts', 'Delivery history with the prices and thresholds recorded at the time.') }}
+<section class="panel" aria-label="Alert history">
+  <div class="results-heading"><h2>Recent alerts</h2><span>{{ rows|length }} records</span></div>
+  {% if rows %}<div class="table-scroll"><table><thead><tr><th>Time (PT)</th><th>Alert</th><th>Price at alert</th><th>Adjusted discount</th><th>Delivery</th></tr></thead><tbody>
+    {% for row in rows %}
+    <tr><td>{{ row.sent_at|local_time }}</td><td><strong>{{ row.title_raw or row.health_title or (row.alert_type|human) }}</strong><small>{{ row.alert_type|human }}{% if row.source_id %} · {{ source_names.get(row.source_id, row.source_id) }}{% endif %}{% if row.rule_key %} · {{ row.rule_key }}{% endif %}</small>{{ open_link(row.url) }}</td><td><strong>{{ row.landed_cents|money }}</strong>{% if row.price_cents is not none %}<small>{{ row.price_cents|money }} listing price</small>{% endif %}{% if row.max_bid_cents is not none %}<small>{{ row.max_bid_cents|money }} max bid</small>{% endif %}</td><td>{% if row.discount_bps is not none %}<span class="pill pill-green">{{ row.discount_bps|pct }} off</span><small>{{ row.baseline_cents|money }} baseline</small>{% else %}—{% endif %}</td><td><span class="pill {{ 'pill-green' if row.delivery_status == 'sent' else 'pill-amber' if row.delivery_status == 'failed' else 'pill-muted' }}">{{ row.delivery_status|human }}</span><small>{{ row.channel }}</small></td></tr>
+    {% endfor %}
+  </tbody></table></div>{% else %}
+  <div class="empty"><div class="empty-icon">{{ icon('bell') }}</div><h3>No alerts recorded</h3><p>Queued and delivered notifications will appear here.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

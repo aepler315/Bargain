@@ -1,0 +1,25 @@
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  {% if name == 'tag' %}<path d="M20 13.5 13.5 20 4 10.5V4h6.5z"/><path d="M8 8h.01" stroke-width="2.8"/>
+  {% elif name == 'clock' %}<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3 1.5"/>
+  {% elif name == 'match' %}<rect x="3.5" y="4.5" width="12" height="11" rx="2"/><path d="M9 16v2a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2.5M7 10l1.5 1.5L12 8"/>
+  {% elif name == 'sliders' %}<path d="M4 7h8m4 0h4M4 17h3m4 0h9"/><circle cx="14" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>
+  {% elif name == 'bell' %}<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6m4 9a2 2 0 0 0 4 0"/>
+  {% elif name == 'receipt' %}<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6"/>
+  {% elif name == 'pulse' %}<path d="M3 12h4l2-6 4 12 2-6h6"/>
+  {% elif name == 'search' %}<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/>
+  {% elif name == 'arrow' %}<path d="M6 18 18 6M8 6h10v10"/>
+  {% elif name == 'dollar' %}<path d="M12 3v18m4-14h-6a2.5 2.5 0 0 0 0 5h4a2.5 2.5 0 0 1 0 5H8"/>
+  {% elif name == 'box' %}<path d="m4 8 8-4 8 4v8l-8 4-8-4Zm0 0 8 4 8-4m-8 4v8"/>
+  {% endif %}
+</svg>
+{%- endmacro %}
+{% macro open_link(url, label='Open listing') -%}
+  {% if url|safe_url %}<a href="{{ url|safe_url }}" class="open-link" target="_blank" rel="noopener noreferrer">{{ label }} {{ icon('arrow') }}</a>{% endif %}
+{%- endmacro %}
+{% macro source_chip(source_id, source_names) -%}
+  <span class="source-chip source-{{ source_id or 'system' }}"><span class="source-dot"></span>{{ source_names.get(source_id, source_id or 'System') }}</span>
+{%- endmacro %}
+{% macro section_heading(title, subtitle) -%}
+<header class="page-heading"><div><h1>{{ title }}</h1><p>{{ subtitle }}</p></div></header>
+{%- endmacro %}

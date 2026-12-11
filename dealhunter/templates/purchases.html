@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, open_link, section_heading, source_chip %}
+{% block content %}
+{{ section_heading('Purchases', 'Record invoice totals and compare them with estimated landed costs.') }}
+{% if notice == 'saved' %}<p class="notice" role="status">Purchase recorded.</p>{% endif %}
+<section class="panel panel-pad" aria-labelledby="record-title">
+  <h2 id="record-title">Log a purchase</h2>
+  {% if options %}
+  <form method="post" action="/purchases" class="purchase-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="purchase-listing">Listing<select name="listing_id" required><option value="">Choose a listing</option>{% for row in options %}<option value="{{ row.listing_id }}" {% if row.listing_id == selected %}selected{% endif %}>{{ row.title_raw }} · {{ source_names.get(row.source_id, row.source_id) }}</option>{% endfor %}</select></label>
+    <label>Invoice total (USD)<input name="invoice" type="number" step="0.01" min="0" max="1000000" placeholder="0.00" required></label>
+    <label>Outcome<select name="outcome"><option value="unknown">Unknown</option><option value="working">Working</option><option value="defective">Defective</option><option value="returned">Returned</option></select></label>
+    <label class="purchase-notes">Notes <span>(optional)</span><input name="notes" maxlength="1000"></label>
+    <button type="submit" class="button primary">Record purchase</button>
+  </form>
+  {% else %}<p class="help-text">Purchases can be recorded after the first listings are collected.</p>{% endif %}
+</section>
+<section class="panel preview" aria-label="Purchase history">
+  <div class="results-heading"><h2>Invoice reconciliation</h2><span>{{ rows|length }} recorded</span></div>
+  {% if rows %}<div class="table-scroll"><table><thead><tr><th>Listing</th><th>Estimated landed</th><th>Invoice total</th><th>Variance</th><th>Outcome</th></tr></thead><tbody>
+  {% for row in rows %}<tr><td><strong>{{ row.title_raw }}</strong><small>{{ source_names.get(row.source_id, row.source_id) }} · {{ row.created_at|local_time }}</small>{{ open_link(row.url) }}</td><td>{{ row.expected_cents|money }}</td><td>{{ row.invoice_cents|money }}</td><td>{% if row.variance_bps is not none %}<span class="pill {{ 'pill-amber' if row.variance_bps|abs > 100 else 'pill-muted' }}">{% if row.variance_bps > 0 %}+{% endif %}{{ row.variance_bps|pct }}</span>{% if row.variance_bps|abs > 100 %}<small>Over 1% difference</small>{% endif %}{% else %}—{% endif %}</td><td>{{ row.outcome|human }}{% if row.notes %}<small>{{ row.notes }}</small>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty"><div class="empty-icon">{{ icon('receipt') }}</div><h3>No purchases recorded</h3><p>Invoice comparisons appear after you log a purchase.</p></div>{% endif %}
+</section>
+{% endblock %}

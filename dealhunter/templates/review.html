@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% from 'components.html' import icon, open_link, source_chip, section_heading %}
+{% block content %}
+{{ section_heading('Match review', 'Confirm product identity before using a listing’s market baseline.') }}
+{% if notice == 'saved' %}<p class="notice">Match decision saved.</p>{% endif %}
+{% if rows %}
+<section class="panel panel-pad" aria-labelledby="search-products">
+  <h2 id="search-products">Find a different product</h2>
+  <form method="get" action="/review" class="inline-form">
+    <label class="search-field"><span class="sr-only">Product title, ASIN or model</span>{{ icon('search') }}<input type="search" name="q" value="{{ query }}" placeholder="Product title, ASIN or model" maxlength="100"></label>
+    <button class="button secondary" type="submit">Search catalog</button>
+  </form>
+  {% if query %}<p class="help-text">{% if products %}Catalog matches are available in each product selector below.{% else %}No catalog products match that search.{% endif %}</p>{% endif %}
+</section>
+<div class="stack">
+  {% for row in rows %}
+  <article class="panel panel-pad review-card">
+    <div class="section-bar"><div>{{ source_chip(row.source_id, source_names) }} <h2>{{ row.title_raw }}</h2><p>{{ row.current_price_cents|money }} · {{ categories.get(row.category, row.category|human) }}</p></div>{{ open_link(row.url) }}</div>
+    {% if row.description_raw %}<p class="review-description">{{ row.description_raw[:420] }}{% if row.description_raw|length > 420 %}…{% endif %}</p>{% endif %}
+    <form method="post" action="/review/{{ row.listing_id }}" class="review-actions">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Canonical product<select name="product_id" required><option value="">Choose a product</option>
+        {% if row.candidates %}<optgroup label="Suggested matches">{% for candidate in row.candidates %}<option value="{{ candidate.product_id }}">{{ candidate.title }}{% if candidate.confidence is number %} ({{ (candidate.confidence * 10000)|pct }}){% endif %}</option>{% endfor %}</optgroup>{% endif %}
+        {% if products %}<optgroup label="Catalog search">{% for product in products %}<option value="{{ product.product_id }}">{{ product.title }}{% if product.asin %} · {{ product.asin }}{% endif %}</option>{% endfor %}</optgroup>{% endif %}
+      </select></label>
+      <button class="button primary" type="submit">Confirm product</button>
+    </form>
+    <form method="post" action="/review/{{ row.listing_id }}" class="reject-form"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button secondary" type="submit">Reject suggestions</button></form>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel empty"><div class="empty-icon">{{ icon('match') }}</div><h2>No matches to review</h2><p>Listings with uncertain product matches will appear here.</p></div>
+{% endif %}
+{% endblock %}

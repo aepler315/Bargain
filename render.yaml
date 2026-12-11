@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: bargain
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerCommand: uvicorn dealhunter.web:app --host 0.0.0.0 --port 10000
+    envVars:
+      - key: DH_DEMO
+        value: "1"
+      - key: DH_READ_ONLY
+        value: "1"
