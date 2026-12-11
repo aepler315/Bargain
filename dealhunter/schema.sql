@@ -280,6 +280,19 @@ CREATE TABLE IF NOT EXISTS retail_credit_reservations (
   reserved_at INTEGER PRIMARY KEY,
   credits INTEGER NOT NULL CHECK (credits > 0)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS walmart_page_fetches (
+  fetch_id INTEGER PRIMARY KEY,
+  fetched_at INTEGER NOT NULL,
+  item_id TEXT NOT NULL,
+  source_url TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('walmart_product_page','walmart_saved_page')),
+  outcome TEXT NOT NULL,
+  http_status INTEGER,
+  retry_at INTEGER,
+  observations_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(observations_json))
+) STRICT;
+CREATE INDEX IF NOT EXISTS idx_walmart_fetch_url ON walmart_page_fetches(source_url,source,fetched_at DESC);
+CREATE INDEX IF NOT EXISTS idx_walmart_fetch_time ON walmart_page_fetches(source,fetched_at DESC);
 CREATE TABLE IF NOT EXISTS category_nodes (
   category TEXT NOT NULL,
   term TEXT NOT NULL,

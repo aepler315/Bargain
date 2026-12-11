@@ -9,6 +9,20 @@
   <article><span class="metric-icon lavender">{{ icon('tag') }}</span><div><span>Logimu credits reserved · 24h</span><strong>{{ '{:,}'.format(health.logimu_today) }}</strong><span>{{ '{:,}'.format(health.logimu_month) }} in the last 31 days</span></div></article>
 </div>
 <div class="stack">
+  {% if health.walmart_checks %}
+  <section class="panel" aria-labelledby="walmart-checks-title">
+    <div class="results-heading"><h2 id="walmart-checks-title">Walmart product page checks</h2></div>
+    <div class="table-scroll"><table><thead><tr><th>Observed (PT)</th><th>Source</th><th>Store</th><th>Pickup</th><th>Price</th></tr></thead><tbody>
+      {% for check in health.walmart_checks %}
+        {% for item in check.observations %}
+        <tr><td>{{ item.observed_at|local_time }}</td><td><a href="{{ check.source_url|safe_url }}" rel="noreferrer">{{ item.title }}</a><small>{{ check.source|human }}</small></td><td>{{ item.store_name or ('#' ~ item.store_id) }}</td><td>{{ item.availability|human }}</td><td>{{ item.price_cents|money }}</td></tr>
+        {% else %}
+        <tr><td>{{ check.fetched_at|local_time }}</td><td><a href="{{ check.source_url|safe_url }}" rel="noreferrer">Product page</a><small>{{ check.source|human }}</small></td><td>—</td><td>{{ check.outcome|human }}</td><td>—</td></tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody></table></div>
+  </section>
+  {% endif %}
   <section class="panel" aria-labelledby="sources-title">
     <div class="results-heading"><h2 id="sources-title">Collectors</h2>{% if health.worker_heartbeat %}<span>Worker heartbeat {{ health.worker_heartbeat|int|local_time }}</span>{% endif %}</div>
     {% if health.sources %}<div class="table-scroll"><table><thead><tr><th>Source</th><th>Status</th><th>Last success</th><th>Pause or failure</th></tr></thead><tbody>

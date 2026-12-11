@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 import json
 import logging
 from pathlib import Path
@@ -9,16 +10,18 @@ import typer
 
 from .config import load_settings, read_watchlist, read_watchlist_text
 from .db import backup, connect, get_state, initialize, transaction
-from .service import listing_verdict, replay as replay_dead, rules_dry_run, rules_validate, sync_config
+from .service import listing_verdict, replay as replay_dead, rules_dry_run, rules_validate, store_raw, sync_config
 
 
 app = typer.Typer(help="Spokane clearance and liquidation tracker", no_args_is_help=True)
 db_app = typer.Typer(no_args_is_help=True)
 rules_app = typer.Typer(no_args_is_help=True)
 category_app = typer.Typer(no_args_is_help=True)
+walmart_app = typer.Typer(no_args_is_help=True, help="Check configured Walmart product pages and view store observations.")
 app.add_typer(db_app, name="db")
 app.add_typer(rules_app, name="rules")
 app.add_typer(category_app, name="categories")
+app.add_typer(walmart_app, name="walmart")
 
 
 def _out(value):
@@ -35,6 +38,116 @@ def _settings():
         return load_settings()
     except (OSError, ValueError) as exc:
         _fail(exc)
+
+
+def _walmart_config(settings):
+    source = settings.sources.get("walmart")
+    if not source or not source.enabled or source.product_pages is None:
+        _fail("Enable sources.walmart and configure product_pages in the active watchlist")
+    return source
+
+
+@walmart_app.command("scrape")
+def walmart_scrape(url: str = typer.Argument(help="A Walmart product URL from the configured list.")):
+    """Check one configured public Walmart URL, reusing a fresh cached result."""
+    from .sources.common import SourceError
+    from .sources.walmart_pages import MIN_REQUEST_SECONDS, WalmartPageCollector, observation_event
+
+    settings = _settings()
+    config = _walmart_config(settings)
+    initialize(settings.db_path)
+
+    async def check():
+        source = WalmartPageCollector(config, settings, min_interval_s=max(MIN_REQUEST_SECONDS, config.min_interval_s),
+                                      user_agent=settings.user_agent)
+        try:
+            return await source.probe(url)
+        finally:
+            await source.aclose()
+
+    try:
+        result = asyncio.run(check())
+    except (SourceError, ValueError) as exc:
+        _fail(exc)
+    if not result["cached"]:
+        with connect(settings.db_path) as db, transaction(db):
+            sync_config(db, read_watchlist(settings.rules_path))
+            event = observation_event(result["observations"], config.product_pages.main_store_id, db)
+            if event:
+                store_raw(db, event)
+    _out(result)
+
+
+@walmart_app.command("import-page")
+def walmart_import(
+    html_file: Path = typer.Argument(exists=True, dir_okay=False, readable=True),
+    url: str = typer.Option(..., "--url", help="The configured product URL that was saved."),
+    store: str = typer.Option(..., "--store", help="The configured pickup store number selected on the page."),
+    observed_at: datetime | None = typer.Option(None, "--observed-at", help="UTC capture time. Defaults to file modified time."),
+):
+    """Extract price and stock from a saved Walmart product page, without contacting Walmart."""
+    from .sources.common import SourceError
+    from .sources.walmart_pages import (
+        IMPORT_SOURCE, MAX_PAGE_BYTES, allowed_stores, observation_event, product_url, record_page,
+    )
+
+    settings = _settings()
+    config = _walmart_config(settings).product_pages
+    try:
+        url, item_id = product_url(url)
+        if url not in config.products:
+            _fail("Walmart URL is outside the configured product list")
+        if store not in allowed_stores(config):
+            _fail("Store is outside the configured Walmart store list")
+        details = html_file.stat()
+        if details.st_size > MAX_PAGE_BYTES:
+            _fail("Walmart HTML exceeds the page size limit")
+        stamp = int(
+            (observed_at if observed_at.tzinfo else observed_at.replace(tzinfo=UTC)).timestamp()
+            if observed_at is not None else details.st_mtime
+        )
+        if stamp <= 0 or stamp > int(time()) + 60:
+            _fail("Use a valid capture time in UTC")
+        html = html_file.read_text(encoding="utf-8-sig")
+        initialize(settings.db_path)
+        with connect(settings.db_path) as db:
+            observations = record_page(
+                db, url, IMPORT_SOURCE, html, {store}, stamp, expected_seller_id=config.seller_ids.get(item_id)
+            )
+            with transaction(db):
+                sync_config(db, read_watchlist(settings.rules_path))
+                event = observation_event(observations, config.main_store_id, db)
+                if event:
+                    store_raw(db, event)
+    except (OSError, SourceError, ValueError) as exc:
+        _fail(exc)
+    _out({"url": url, "selected_store": store, "fetched_at": stamp,
+          "outcome": "observed" if observations else "store_not_confirmed", "observations": observations})
+
+
+@walmart_app.command("history")
+def walmart_history(url: str | None = None, limit: int = typer.Option(25, min=1, max=500)):
+    """Show the timestamps, sources, and results of Walmart page checks."""
+    from .sources.walmart_pages import product_url
+
+    settings = _settings()
+    initialize(settings.db_path)
+    try:
+        canonical = product_url(url)[0] if url else None
+    except ValueError as exc:
+        _fail(exc)
+    with connect(settings.db_path) as db:
+        records = db.execute(
+            """SELECT * FROM walmart_page_fetches WHERE (? IS NULL OR source_url=?)
+               ORDER BY fetched_at DESC,fetch_id DESC LIMIT ?""", (canonical, canonical, limit)
+        )
+        results = []
+        for row in records:
+            result = dict(row)
+            result["timestamp_utc"] = datetime.fromtimestamp(row["fetched_at"], UTC).isoformat()
+            result["observations"] = json.loads(result.pop("observations_json"))
+            results.append(result)
+    _out(results)
 
 
 @db_app.command("init")

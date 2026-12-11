@@ -38,6 +38,36 @@ Logimu Solo is $19/month for 25,000 credits. The worker reserves up to 600 credi
 
 Amazon combines Today's Deals and rotating watchlist searches with live used, refurbished, and new offers. For valuation it uses medians of observed daily new-condition Buy Box prices in the 90- and 180-day windows when enough data exists. Walmart searches for markdown candidates, then checks current price and stock at a store within 15 miles of `sources.walmart.postal_code`. Retailer strikethrough prices help discover candidates. Alerts use observed history or an exact match to a separately priced product. Store-specific verification depends on the provider's experimental ZIP lookup. Confirm pickup availability on the listing before traveling.
 
+### Monitor permitted Walmart product URLs
+
+The Walmart source also supports direct checks of a fixed list of product links, with no data-provider key. In the active watchlist add a `product_pages` block to the existing `sources.walmart` block. This selects the URL monitor for Walmart. Amazon can keep using Logimu.
+
+```yaml
+sources:
+  walmart:
+    enabled: true
+    product_pages:
+      main_store_id: "2539"
+      nearby_store_ids: ["5883"]
+      products:
+        - https://www.walmart.com/ip/123456789
+      cache_hours: 12
+      poll_pages: true
+```
+
+Replace the placeholders with the authorized product URLs and the store number shown for your preferred Walmart pickup store. The example uses Walmart's Broadway and Sprague Spokane Valley stores. The worker can't see the preferred store in your Walmart account. The store numbers on Walmart's **Change store** list can be used to configure nearby stores. If the permission applies to one marketplace seller, add an item-to-seller mapping such as `seller_ids: {"123456789": "seller-id"}` and use the plain product URL. [Broadway store](https://www.walmart.com/store/2539-spokane-valley-wa) · [Sprague store](https://www.walmart.com/store/5883-spokane-valley-wa)
+
+The worker checks one due product by default every five minutes, reuses each result for 12 hours, spaces requests at least one minute apart, and pauses on a block or rate limit. Use `dh walmart scrape URL` for a single configured link or `dh walmart history` to inspect the timestamp, source URL, store, title, price, pickup availability, and fetch outcome. A product page must explicitly identify the store. Pickup availability can be recorded with an empty price if Walmart does not show a price for that store.
+
+Ordinary product page requests were redirected to a block page in our live check. Walmart's public product URL has no verified way to select an exact pickup store. For an account's preferred store or a nearby store, open the product in your regular browser, select the store using Walmart's pickup controls, reload the product, then save it as HTML. Import the saved page locally. Repeat for each store you want to observe.
+
+```sh
+uv run dh walmart import-page product.html --url https://www.walmart.com/ip/123456789 --store 2539
+uv run dh walmart history --limit 10
+```
+
+Set `poll_pages: false` if you only want to import saved pages. The importer makes no retailer requests, stores normalized observations and discards the HTML. It rejects any store or item outside the configured scope. It takes the file modification time as the capture timestamp unless you pass `--observed-at` in UTC.
+
 ## BuyWander Spokane
 
 Selecting Spokane on the public site redirects to sign-in. The adapter uses an owner-approved HTTPS feed. Set `BUYWANDER_FEED_URL` and an optional `BUYWANDER_FEED_TOKEN`, then set `sources.buywander.enabled: true` in the active watchlist. The feed should be scoped to Spokane or Spokane Valley. A matching `location` name on each listing is supported. Set `BUYWANDER_DETAIL_URL` to an approved same-origin endpoint if the feed supports looking up a single listing by `id`. [BuyWander Spokane](https://spokane.buywander.com/)

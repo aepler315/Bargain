@@ -10,6 +10,7 @@ from .common import SourceError
 from .keepa import KeepaCollector, parse_keepa
 from .local import BargainCollector, VoltageCollector, parse_bargain, parse_voltage
 from .logimu import LogimuCollector, parse_logimu
+from .walmart_pages import MIN_REQUEST_SECONDS, WalmartPageCollector
 
 
 PARSERS = {
@@ -57,6 +58,10 @@ def make_collectors(settings):
             result[source_id] = KeepaCollector(
                 key, category_ids=_category_ids(settings, source_id, cfg), **options,
             )
+        elif source_id == "walmart" and cfg.product_pages is not None:
+            if cfg.product_pages.poll_pages:
+                options["min_interval_s"] = max(MIN_REQUEST_SECONDS, cfg.min_interval_s)
+                result[source_id] = WalmartPageCollector(cfg, settings, **options)
         elif source_id in {"amazon", "walmart"} and getattr(settings, "logimu_api_key", ""):
             result[source_id] = LogimuCollector(source_id, cfg, settings, **options)
         elif source_id == "bestbuy" and (key := _secret(settings.bestbuy_api_key)):

@@ -81,6 +81,8 @@ class Worker:
                     "walmart": "Set LOGIMU_API_KEY",
                     "buywander": "Set BUYWANDER_FEED_URL to the owner-approved Spokane feed",
                 }.get(source_id, "Source configuration is incomplete")
+                if config.product_pages and not config.product_pages.poll_pages:
+                    state, reason = "idle", "Saved Walmart product pages are accepted"
             self.db.execute("UPDATE sources SET health=?,reason=? WHERE source_id=?", (state, reason, source_id))
 
     def _flush_tokens(self):

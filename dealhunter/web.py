@@ -243,10 +243,17 @@ def health_snapshot(conn: sqlite3.Connection) -> dict:
         """SELECT coalesce(sum(CASE WHEN reserved_at>=? THEN credits END),0), coalesce(sum(credits),0)
            FROM retail_credit_reservations WHERE reserved_at>=?""", (today, today - 30 * 86400)
     ).fetchone()
+    walmart_checks = list_rows(conn, """
+        SELECT fetched_at,source_url,source,outcome,http_status,observations_json
+        FROM walmart_page_fetches ORDER BY fetched_at DESC,fetch_id DESC LIMIT 15
+    """)
+    for check in walmart_checks:
+        check["observations"] = json_field(check.pop("observations_json", None), [])
     pending = conn.execute("SELECT count(*) FROM raw_events WHERE processed_at IS NULL").fetchone()[0]
     worker = conn.execute("SELECT value FROM worker_state WHERE key = 'worker_heartbeat'").fetchone()
     return dict(sources=sources, runs=runs, dead=dead, dead_count=dead_count, tokens=tokens, spent=spent, pending=pending,
-                worker_heartbeat=worker[0] if worker else None, logimu_today=logimu_today, logimu_month=logimu_month)
+                worker_heartbeat=worker[0] if worker else None, logimu_today=logimu_today, logimu_month=logimu_month,
+                walmart_checks=walmart_checks)
 
 
 def check_password(request: Request, password: str) -> bool:

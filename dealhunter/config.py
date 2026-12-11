@@ -107,6 +107,34 @@ class Risk(StrictModel):
     hassle_cents: Annotated[int, Field(ge=0)] = 0
 
 
+StoreNumber = Annotated[str, Field(pattern=r"^[0-9]{1,8}$")]
+
+
+class WalmartPageSettings(StrictModel):
+    main_store_id: StoreNumber
+    nearby_store_ids: list[StoreNumber] = Field(default_factory=list, max_length=20)
+    products: list[str] = Field(min_length=1, max_length=200)
+    cache_hours: Annotated[int, Field(ge=4, le=168)] = 12
+    seller_ids: dict[str, str] = Field(default_factory=dict)
+    poll_pages: bool = True
+
+    @field_validator("products")
+    @classmethod
+    def valid_product_urls(cls, values):
+        from .sources.walmart_pages import product_url
+
+        return list(dict.fromkeys(product_url(value)[0] for value in values))
+
+    @model_validator(mode="after")
+    def validate_sellers(self):
+        configured = {url.rsplit("/", 1)[-1] for url in self.products}
+        if not self.seller_ids.keys() <= configured or any(
+            not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value) for value in self.seller_ids.values()
+        ):
+            raise ValueError("seller_ids must map configured Walmart item IDs to seller identifiers")
+        return self
+
+
 class SourceSettings(Thresholds):
     enabled: bool = False
     tos_ack: bool = False
@@ -128,6 +156,7 @@ class SourceSettings(Thresholds):
     postal_code: str = "99216"
     search_terms: list[str] = Field(default_factory=list)
     offer_checks: Annotated[int, Field(ge=1, le=25)] = 6
+    product_pages: WalmartPageSettings | None = None
 
 
 class Watchlist(StrictModel):
@@ -138,6 +167,8 @@ class Watchlist(StrictModel):
 
     @model_validator(mode="after")
     def unique_rules(self):
+        if any(config.product_pages is not None for source, config in self.sources.items() if source != "walmart"):
+            raise ValueError("product_pages is only valid for the Walmart source")
         for key, category in self.categories.items():
             if not re.fullmatch(r"[a-z0-9_-]+", key):
                 raise ValueError(f"invalid category key {key!r}")
@@ -198,6 +229,8 @@ def resolve_sources(watchlist: Watchlist) -> dict[str, SourceSettings]:
     sources = {}
     for source_id, (_, _, url, interval, minimum) in SOURCE_META.items():
         rule = watchlist.sources.get(source_id, SourceSettings())
+        if rule.product_pages is not None:
+            interval, minimum = 300, 60
         sources[source_id] = SourceSettings.model_validate(
             {"url": url, "interval_s": interval, "min_interval_s": minimum, **rule.model_dump(exclude_unset=True)}
         )
