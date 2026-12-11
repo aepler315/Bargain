@@ -215,6 +215,21 @@ def enqueue_product_scores(db, product_id):
         enqueue(db, "score", row[0])
 
 
+def store_retail_baseline(db, asin, title, category, identity, evidence):
+    if not evidence or not title:
+        return None
+    existing = db.execute("SELECT product_id FROM canonical_products WHERE asin=?", (asin,)).fetchone()
+    product_id = existing[0] if existing else upsert_product(db, asin, title, category, identity, {})
+    if product_id is not None:
+        db.execute(
+            """INSERT INTO retail_baselines(product_id,evidence_json) VALUES (?,?)
+               ON CONFLICT(product_id) DO UPDATE SET evidence_json=excluded.evidence_json""",
+            (product_id, dump(evidence)),
+        )
+        enqueue_product_scores(db, product_id)
+    return product_id
+
+
 def _bestbuy_baseline(db, item, identity, category):
     if not item.current_new_cents or not identity["gtin"] or identity["is_accessory"] or identity["bulk"]:
         return None
@@ -337,6 +352,8 @@ def store_listing(db, item: Listing, observed_at: int, watchlist: Watchlist):
         product = db.execute("SELECT 1 FROM canonical_products WHERE asin=?", (item.asin,)).fetchone()
         if not product or item.baseline_updated_at:
             upsert_product(db, item.asin, item.title, category, identity, raw)
+    if item.asin and item.source_id == "amazon":
+        store_retail_baseline(db, item.asin, item.title, category, identity, item.attrs.get("retail_evidence"))
     if item.source_id == "bestbuy" and item.baseline_source == "bestbuy":
         _bestbuy_baseline(db, item, identity, category)
     product_id = resolve_listing_match(db, listing_id, watchlist)
@@ -422,6 +439,21 @@ def listing_verdict(db, listing, watchlist, now):
         "SELECT * FROM canonical_products WHERE product_id=?", (listing["product_id"],)
     ).fetchone()
     product = dict(product_row) if product_row else None
+    if product:
+        row = db.execute("SELECT evidence_json FROM retail_baselines WHERE product_id=?", (product["product_id"],)).fetchone()
+        if row and (listing["source_id"] != "keepa" and (
+            product.get("baseline_source") != "keepa" or (product.get("baseline_updated_at") or 0) < now - 7 * 86400
+        )):
+            evidence = json.loads(row[0])
+            if listing["source_id"] == "amazon" and listing["condition_grade"] == "new":
+                evidence.pop("current_new_cents", None)
+            if evidence.get("baseline_updated_at", 0) >= now - 21 * 86400:
+                product = {**product, **dict.fromkeys(BASELINE_FIELDS), **evidence}
+    if listing["source_id"] == "walmart" and not (product or {}).get("baseline_source"):
+        observed = json.loads(listing["attrs_json"]).get("retail_evidence")
+        if observed:
+            product = {**(product or {}), **observed}
+            listing = {**listing, "match_confidence": listing["match_confidence"] or 1.0}
     source = resolve_sources(watchlist)[listing["source_id"]].model_dump()
     source["source_id"] = listing["source_id"]
     if not listing.get("premium_observed"):

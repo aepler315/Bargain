@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% from 'components.html' import icon, section_heading, source_chip %}
 {% block content %}
-<header class="page-heading"><div><h1>Source health</h1><p>Collector runs, data quality, and Keepa token usage.</p></div><a class="button secondary" href="/api/health">Health JSON {{ icon('arrow') }}</a></header>
+<header class="page-heading"><div><h1>Source health</h1><p>Collector runs, data quality, and API usage.</p></div><a class="button secondary" href="/api/health">Health JSON {{ icon('arrow') }}</a></header>
 {% if notice == 'replayed' %}<p class="notice" role="status">Work queued for replay.</p>{% endif %}
 <div class="metrics" aria-label="Pipeline summary">
   <article><span class="metric-icon mint">{{ icon('pulse') }}</span><div><span>Pending raw events</span><strong>{{ health.pending }}</strong></div></article>
   <article><span class="metric-icon amber">{{ icon('clock') }}</span><div><span>Open dead letters</span><strong>{{ health.dead_count }}</strong></div></article>
-  <article><span class="metric-icon lavender">{{ icon('tag') }}</span><div><span>Keepa tokens spent · 24h</span><strong>{{ '{:,}'.format(health.spent) }}</strong></div></article>
+  <article><span class="metric-icon lavender">{{ icon('tag') }}</span><div><span>Logimu credits reserved · 24h</span><strong>{{ '{:,}'.format(health.logimu_today) }}</strong><span>{{ '{:,}'.format(health.logimu_month) }} in the last 31 days</span></div></article>
 </div>
 <div class="stack">
   <section class="panel" aria-labelledby="sources-title">

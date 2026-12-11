@@ -26,7 +26,7 @@ def seed_demo(settings):
         demo_sources.sources["buywander"].enabled = True
         entries = (
             ("B0DEMO0001", "Samsung 990 PRO 2TB NVMe SSD", "ssd", "Samsung", "MZ-V9P2T0B", 16999, [
-                ("keepa", "B0DEMO0001:warehouse_like_new", 4999, "like_new", "fixed", None),
+                ("amazon", "B0DEMO0001:warehouse_like_new", 4999, "like_new", "fixed", None),
                 ("bestbuy", "sample-ssd:excellent", 6999, "open_box", "fixed", None),
             ]),
             ("B0DEMO0002", "Milwaukee M18 FUEL Hammer Drill 2804-20", "tools", "Milwaukee", "2804-20", 22999, [
@@ -37,6 +37,7 @@ def seed_demo(settings):
             ]),
             ("B0DEMO0004", "Coleman Sundome 6-Person Camping Tent", "camping", "Coleman", "2000036401", 14999, [
                 ("bargain_reboot", "falling_price:99", 2400, "open_box", "falling_price", 7 * 3600),
+                ("walmart", "sample-camping:rollback", 4999, "new", "fixed", None),
             ]),
             ("B0DEMO0005", "MSI GeForce RTX 4070 SUPER Graphics Card", "computer_components", "MSI", "RTX4070SUPER", 56999, [
                 ("bestbuy", "sample-gpu:excellent", 24999, "open_box", "fixed", None),
@@ -49,7 +50,8 @@ def seed_demo(settings):
             ]),
         )
         links = {
-            "keepa": "https://www.amazon.com/", "bestbuy": "https://www.bestbuy.com/",
+            "amazon": "https://www.amazon.com/", "walmart": "https://www.walmart.com/",
+            "bestbuy": "https://www.bestbuy.com/",
             "voltage": "https://voltagebids.com/", "buywander": "https://buywander.com/",
             "bargain_reboot": "https://www.bargainreboot.com/",
         }
@@ -68,12 +70,12 @@ def seed_demo(settings):
                     brand=brand, mpn=mpn, end_at=now + ends_in if ends_in else None,
                     event_id="sample-event" if sale_format == "auction" else None,
                     bid_count=4 if sale_format == "auction" else None,
-                    verified_at=now if source in {"keepa", "bestbuy"} else None,
+                    verified_at=now if source in {"amazon", "walmart", "bestbuy"} else None,
                     fall_step_cents=5 if sale_format == "falling_price" else None,
                     fall_interval_s=15 if sale_format == "falling_price" else None,
                 )
                 listing_id = store_listing(db, item, now, demo_sources)
-                if source == "keepa":
+                if source == "amazon":
                     db.execute("UPDATE listings_and_lots SET first_seen_at=? WHERE listing_id=?", (now - 25 * 60, listing_id))
                 rescore(db, listing_id, demo_sources, now)
         latest = db.execute("SELECT product_id,title FROM canonical_products WHERE asin='B0DEMO0007'").fetchone()
@@ -91,7 +93,7 @@ def seed_demo(settings):
                 """INSERT INTO collector_runs(source_id,job,started_at,finished_at,http_requests,items_parsed,
                      field_fill_json,tokens_spent,outcome) VALUES (?,'sweep',?,?,?,?,?,?,?)""",
                 (source, now - 96 - index * 13, now - 78 - index * 13, 4 + index, 11 + index * 3,
-                 dump({"title": 1.0, "price": 1.0, "end_at": 1.0}), 20 if source == "keepa" else 0, "ok"),
+                 dump({"title": 1.0, "price": 1.0, "end_at": 1.0}), 0, "ok"),
             )
             set_state(db, f"canary:{source}", "Sample payload parsed")
         for index in range(9):

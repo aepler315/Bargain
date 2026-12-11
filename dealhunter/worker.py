@@ -16,11 +16,12 @@ from .matching import extract_identity
 from .models import RawEvent
 from .service import (
     dead_letter, dump, enqueue, enqueue_product_scores, listing_verdict, resolve_listing_match,
-    rescore, store_listing, store_raw, sync_config, upsert_product,
+    rescore, store_listing, store_raw, store_retail_baseline, sync_config, upsert_product,
 )
 from .sources import make_collectors, parse
 from .sources.common import SourceError
 from .sources.keepa import current_deal_price, product_baseline
+from .sources.logimu import ASIN, baseline as retail_baseline
 
 
 LOG = logging.getLogger(__name__)
@@ -76,6 +77,8 @@ class Worker:
                 reason = {
                     "keepa": "Set KEEPA_KEY",
                     "bestbuy": "Set BESTBUY_KEY",
+                    "amazon": "Set LOGIMU_API_KEY",
+                    "walmart": "Set LOGIMU_API_KEY",
                     "buywander": "Set BUYWANDER_FEED_URL to the owner-approved Spokane feed",
                 }.get(source_id, "Source configuration is incomplete")
             self.db.execute("UPDATE sources SET health=?,reason=? WHERE source_id=?", (state, reason, source_id))
@@ -376,6 +379,26 @@ class Worker:
         identity = extract_identity(listing, config.include_brands if config else ())
         if identity["bulk"] or identity["is_accessory"]:
             return
+        amazon = self.collectors.get("amazon")
+        if not self.keepa and amazon:
+            product = None
+            if identity["asin"] or identity["gtin"]:
+                product = await amazon.history(asin=identity["asin"], gtin=identity["gtin"])
+            with transaction(self.db):
+                if product and ASIN.fullmatch(str(product.get("asin", ""))):
+                    canonical = extract_identity({
+                        "title": product.get("title", ""), "brand": product.get("brand"),
+                        "mpn": product.get("model_number"), "gtin": product.get("upc"),
+                    })
+                    if identity["asin"] == product["asin"] or (
+                        identity["gtin"] and identity["gtin"] == canonical["gtin"]
+                    ):
+                        store_retail_baseline(self.db, product["asin"], product.get("title"), listing["category"],
+                                              canonical, retail_baseline(product, now_s()))
+                        resolve_listing_match(self.db, listing["listing_id"], self.watchlist, lookup=False)
+                        enqueue(self.db, "score", listing["listing_id"])
+                set_state(self.db, f"identity:{listing['listing_id']}", now_s())
+            return
         product = None
         found_by_gtin = False
         if identity["asin"]:
@@ -417,6 +440,15 @@ class Worker:
             return
         cooldown = int(get_state(self.db, f"baseline_checked:{item['product_id']}", "0"))
         if cooldown >= now_s() - 21600:
+            return
+        amazon = self.collectors.get("amazon")
+        if not self.keepa and amazon:
+            product = await amazon.history(asin=item["asin"])
+            with transaction(self.db):
+                if product and product.get("asin") == item["asin"]:
+                    store_retail_baseline(self.db, item["asin"], item["title"], item["category"], {},
+                                          retail_baseline(product, now_s()))
+                set_state(self.db, f"baseline_checked:{item['product_id']}", now_s())
             return
         product = await self.keepa.product(asin=item["asin"])
         with transaction(self.db):
@@ -478,10 +510,12 @@ class Worker:
 
     async def _keepa_jobs(self, kinds):
         while True:
-            if not self.keepa or self._blocked("keepa", now_s()):
+            provider = "keepa" if self.keepa else "amazon"
+            available = kinds if self.keepa else tuple(kind for kind in kinds if kind in {"identity", "baseline"})
+            if not available or provider not in self.collectors or self._blocked(provider, now_s()):
                 await asyncio.sleep(5)
                 continue
-            job = next((candidate for kind in kinds if (candidate := self._job(kind))), None)
+            job = next((candidate for kind in available if (candidate := self._job(kind))), None)
             if not job:
                 await asyncio.sleep(2)
                 continue
@@ -491,7 +525,7 @@ class Worker:
                 await fn(job)
             except Exception as exc:
                 LOG.warning("Keepa %s failed (%s)", job["kind"], getattr(exc, "error_class", type(exc).__name__))
-                self._job_failed(job, "keepa", exc, "match" if job["kind"] == "identity" else "fetch")
+                self._job_failed(job, provider, exc, "match" if job["kind"] == "identity" else "fetch")
             else:
                 self._delete_job(job)
 

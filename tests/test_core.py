@@ -99,5 +99,5 @@ def test_worker_heartbeat_and_database_restore(tmp_path):
     initialize(restored)
     with connect(restored) as db:
         assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-        assert db.execute("SELECT count(*) FROM sources").fetchone()[0] == 5
+        assert db.execute("SELECT count(*) FROM sources").fetchone()[0] == 7
         assert get_state(db, "worker_heartbeat")

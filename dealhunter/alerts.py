@@ -15,6 +15,8 @@ def money(cents):
 def next_observation(listing, verdict, rule, now):
     if listing["status"] not in ACTIVE:
         return None
+    if listing["source_id"] in {"amazon", "walmart"} and verdict["qualified"]:
+        return now + (3600 if listing["source_id"] == "amazon" else 14400)
     end_at = listing["auction_end_at"]
     if listing["sale_format"] == "falling_price":
         step, interval, ceiling = listing["fall_step_cents"], listing["fall_interval_s"], verdict.get("max_bid_cents")
@@ -86,6 +88,9 @@ def _payload(db, listing, verdict, title):
         if previous:
             parts.append(f"Relisted · Earlier observed price {money(previous[0])}")
     parts.extend(verdict.get("tags", []))
+    store = json.loads(listing["attrs_json"]).get("store_name")
+    if store:
+        parts.append(f"Walmart price checked at {store}")
     parts.extend(f"Cheaper on {s['source_id']}: {money(s['adjusted_cents'])} adjusted · {s['url']}" for s in siblings)
     return {
         "title": title, "message": "\n".join(parts), "url": listing["url"], "score": verdict["score"],
@@ -283,6 +288,13 @@ class Dispatcher:
             with transaction(db):
                 enqueue(db, "verify", row["listing_id"], now)
                 db.execute("UPDATE sent_alerts SET next_attempt_at=? WHERE alert_id=?", (now + 30, row["alert_id"]))
+            return None
+        if listing["source_id"] in {"amazon", "walmart"} and (listing["verified_at"] or 0) < now - 5400:
+            if row["sent_at"] < now - 21600:
+                return False
+            with transaction(db):
+                enqueue(db, "refresh", row["listing_id"], now)
+                db.execute("UPDATE sent_alerts SET next_attempt_at=? WHERE alert_id=?", (now + 60, row["alert_id"]))
             return None
         return not payload.get("end_at") or payload["end_at"] == listing["auction_end_at"]
 

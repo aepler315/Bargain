@@ -15,7 +15,7 @@ from .matching import extract_identity, has_keyword, match_conflict, normalize_b
 
 DAY = 86_400
 UNTESTED = re.compile(r'\b(?:untested|not tested|as[- ]is|for parts|parts only|not working)\b', re.I)
-BASE_CONFIDENCE = {'keepa': 1, 'bestbuy': .85, 'comps': .70, 'claimed_retail': .50}
+BASE_CONFIDENCE = {'keepa': 1, 'logimu': .92, 'walmart': .85, 'bestbuy': .85, 'comps': .70, 'claimed_retail': .50}
 
 
 @dataclass(frozen=True)
@@ -152,7 +152,9 @@ def _source_cost(listing: Mapping, source: Mapping, source_id: str) -> CostProfi
 def _source_risk(listing: Mapping, source: Mapping, source_id: str, condition: str) -> RiskProfile:
     profiles = RISK_PRIORS.get(source_id, {})
     risk = profiles.get(condition, profiles.get('default', NEUTRAL))
-    if source_id == 'keepa':
+    if source_id in {'keepa', 'amazon'}:
+        if source_id == 'amazon' and condition != 'new':
+            risk = RISK_PRIORS['keepa'].get(condition, RISK_PRIORS['keepa']['default'])
         label = str(listing.get('external_id', '')).partition(':')[2]
         if listing.get('keepa_price_type') == 19 or label in ('19', 'used_like_new'):
             risk = profiles['default']
@@ -337,8 +339,8 @@ def score(listing: Mapping, product: Mapping | None, rule: Mapping, source: Mapp
     savings = effective - adjusted if effective else None
     rank = max(0, 1 - adjusted / effective) * log1p(max(savings, 0) / 100) * match_confidence if effective else 0.
     age = now - updated if updated is not None else None
-    stale = origin in {'keepa', 'bestbuy'} and (age is None or age >= 21 * DAY)
-    refresh = origin in {'keepa', 'bestbuy'} and (age is None or age >= 7 * DAY or divergence)
+    stale = origin in {'keepa', 'logimu', 'walmart', 'bestbuy'} and (age is None or age >= 21 * DAY)
+    refresh = origin in {'keepa', 'logimu', 'bestbuy'} and (age is None or age >= 7 * DAY or divergence)
     attrs = _rule_attrs(listing, product)
     tags = [f'{key.replace("_", " ").capitalize()} unknown' for key in _json_setting(rule, 'attr_constraints', {})
             if attrs.get(key) is None]

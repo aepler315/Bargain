@@ -29,6 +29,8 @@ PACKAGE_DIR = Path(__file__).parent
 PACIFIC = ZoneInfo("America/Los_Angeles")
 SOURCES = {
     "keepa": "Amazon Resale",
+    "amazon": "Amazon",
+    "walmart": "Walmart",
     "bestbuy": "Best Buy",
     "voltage": "Voltage Bids",
     "bargain_reboot": "Bargain Reboot",
@@ -237,10 +239,14 @@ def health_snapshot(conn: sqlite3.Connection) -> dict:
     spent = conn.execute(
         "SELECT coalesce(sum(tokens_spent), 0) FROM token_ledger WHERE observed_at >= ?", (today,)
     ).fetchone()[0]
+    logimu_today, logimu_month = conn.execute(
+        """SELECT coalesce(sum(CASE WHEN reserved_at>=? THEN credits END),0), coalesce(sum(credits),0)
+           FROM retail_credit_reservations WHERE reserved_at>=?""", (today, today - 30 * 86400)
+    ).fetchone()
     pending = conn.execute("SELECT count(*) FROM raw_events WHERE processed_at IS NULL").fetchone()[0]
     worker = conn.execute("SELECT value FROM worker_state WHERE key = 'worker_heartbeat'").fetchone()
     return dict(sources=sources, runs=runs, dead=dead, dead_count=dead_count, tokens=tokens, spent=spent, pending=pending,
-                worker_heartbeat=worker[0] if worker else None)
+                worker_heartbeat=worker[0] if worker else None, logimu_today=logimu_today, logimu_month=logimu_month)
 
 
 def check_password(request: Request, password: str) -> bool:

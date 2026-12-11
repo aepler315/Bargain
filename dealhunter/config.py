@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 import yaml
 
 
-SourceId = Literal["keepa", "bestbuy", "buywander", "bargain_reboot", "voltage"]
+SourceId = Literal["keepa", "amazon", "walmart", "bestbuy", "buywander", "bargain_reboot", "voltage"]
 Condition = Literal[
     "new", "open_box", "refurbished", "like_new", "very_good", "good", "acceptable", "untested", "unknown"
 ]
@@ -17,6 +17,8 @@ Amount = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 SOURCE_META = {
     "keepa": ("Amazon · Keepa", "official_api", "https://api.keepa.com", 300, 0.5),
+    "amazon": ("Amazon", "official_api", "https://api.logimu.com", 1800, 1.0),
+    "walmart": ("Walmart", "official_api", "https://api.logimu.com", 14400, 1.0),
     "bestbuy": ("Best Buy", "official_api", "https://api.bestbuy.com", 900, 0.5),
     "buywander": ("BuyWander", "unofficial_json", "", 900, 3.0),
     "bargain_reboot": ("Bargain Reboot", "html", "https://www.bargainreboot.com", 600, 2.0),
@@ -124,6 +126,8 @@ class SourceSettings(Thresholds):
     min_interval_s: Annotated[float, Field(ge=0.2)] = 0.5
     url: str = ""
     postal_code: str = "99216"
+    search_terms: list[str] = Field(default_factory=list)
+    offer_checks: Annotated[int, Field(ge=1, le=25)] = 6
 
 
 class Watchlist(StrictModel):
@@ -152,6 +156,8 @@ class Settings(BaseModel):
     read_only: bool = False
     shadow: bool = False
     keepa_api_key: str = Field(default="", repr=False)
+    logimu_api_key: str = Field(default="", repr=False)
+    logimu_credit_limit: Annotated[int, Field(ge=1, le=25000)] = 20000
     bestbuy_api_key: str = Field(default="", repr=False)
     buywander_feed_url: str = ""
     buywander_feed_token: str = Field(default="", repr=False)
@@ -211,6 +217,8 @@ def load_settings() -> Settings:
         read_only=env.get("DH_READ_ONLY", "").casefold() in {"1", "yes", "true"},
         shadow=env.get("DH_SHADOW", "").casefold() in {"1", "yes", "true"},
         keepa_api_key=env.get("KEEPA_KEY", ""),
+        logimu_api_key=env.get("LOGIMU_API_KEY", ""),
+        logimu_credit_limit=env.get("LOGIMU_CREDIT_LIMIT", "20000"),
         bestbuy_api_key=env.get("BESTBUY_KEY", ""),
         buywander_feed_url=env.get("BUYWANDER_FEED_URL", ""),
         buywander_feed_token=env.get("BUYWANDER_FEED_TOKEN", ""),

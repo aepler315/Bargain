@@ -202,6 +202,7 @@ def canary(source: str):
     from .sources import SourceError, make_collectors
 
     settings = _settings()
+    initialize(settings.db_path)
     adapters = make_collectors(settings)
     adapter = adapters.get(source)
 

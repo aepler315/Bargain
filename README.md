@@ -1,6 +1,6 @@
 # Spokane Deal Hunter
 
-Track Spokane liquidation auctions, Amazon Resale, and Best Buy open-box deals from one dashboard. A Python worker collects listings and scores them against market prices. The FastAPI app shows cost breakdowns, auction ceilings, product match reviews, watchlist rules, collector health, alerts, and purchase reconciliation. Both services share a SQLite database.
+Track Spokane liquidation auctions, Amazon Resale, Walmart markdowns, and Best Buy open-box deals from one dashboard. A Python worker collects listings and scores them against market prices. The FastAPI app shows cost breakdowns, auction ceilings, product match reviews, watchlist rules, collector health, alerts, and purchase reconciliation. Both services share a SQLite database.
 
 ## Run the sample on Windows
 
@@ -16,7 +16,7 @@ Open [the sample dashboard](http://127.0.0.1:8765/deals). The sample database is
 
 The Render configuration serves a public, read-only sample on the free tier. Sample data is regenerated when the instance restarts. The home-server setup below runs the persistent database and collector worker.
 
-Copy `.env.example` to `.env`. Set `KEEPA_KEY` and `BESTBUY_KEY` for their official APIs. `DH_PASSWORD` sets the dashboard password with `dealhunter` as the username. Compose publishes the dashboard on localhost by default. For remote access, put it behind a private HTTPS or Tailscale endpoint and set a dashboard password.
+Copy `.env.example` to `.env`. Set `LOGIMU_API_KEY` for Amazon and Walmart, and `BESTBUY_KEY` for Best Buy. `DH_PASSWORD` sets the dashboard password with `dealhunter` as the username. Compose publishes the dashboard on localhost by default. For remote access, put it behind a private HTTPS or Tailscale endpoint and set a dashboard password.
 
 ```sh
 mkdir -p config data
@@ -30,7 +30,13 @@ Open [the dashboard](http://127.0.0.1:8080/deals). The Rules page saves to `conf
 - Set `NTFY_URL` to the full topic URL. To use the Compose ntfy service, set a topic such as `http://ntfy/spokane-<private-topic>` and run `docker compose --profile notifications up -d --build`. Enter the host's ntfy address and the same topic on your phone. Configure `DISCORD_WEBHOOK` for fallback.
 - For the blueprint's shadow run, set `DH_SHADOW=1` and `SHADOW_NTFY_URL` to your muted topic. The alert history includes queued and delivered attempts.
 - Enable the actual CPU sentence model with `DH_INSTALL_EMBEDDINGS=1` and `DH_EMBEDDING_MODEL=BAAI/bge-small-en-v1.5` before building. For a native install, use `uv sync --extra embeddings` and set `DH_EMBEDDING_MODEL`. The default uses local title vectors and RapidFuzz with no model download.
-- Run `docker compose exec worker dh categories resolve` to cache Keepa category nodes. Set `KEEPA_CATEGORY_IDS` to reviewed Keepa root IDs if you want to restrict discovery. The six watchlist categories and their nested rules are in the YAML.
+- The original Keepa adapter is optional. To use an existing subscription, enable `sources.keepa`, set `KEEPA_KEY`, and run `docker compose exec worker dh categories resolve` to cache category nodes.
+
+## Amazon and Walmart data
+
+Logimu Solo is $19/month for 25,000 credits. The worker reserves up to 600 credits per rolling day and 20,000 per rolling 31 days across both retailers, including lookups for exact local product identifiers. It conservatively counts every attempted request against the cap. This limit applies to this SQLite database, so give each deployment a separate key and account for any other use of the same plan. [Pricing](https://www.logimu.com/pricing-plans/) · [API reference](https://api.logimu.com/docs/reference)
+
+Amazon combines Today's Deals and rotating watchlist searches with live used, refurbished, and new offers. For valuation it uses medians of observed daily new-condition Buy Box prices in the 90- and 180-day windows when enough data exists. Walmart searches for markdown candidates, then checks current price and stock at a store within 15 miles of `sources.walmart.postal_code`. Retailer strikethrough prices help discover candidates. Alerts use observed history or an exact match to a separately priced product. Store-specific verification depends on the provider's experimental ZIP lookup. Confirm pickup availability on the listing before traveling.
 
 ## BuyWander Spokane
 

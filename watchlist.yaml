@@ -22,7 +22,17 @@ defaults:
     - "compatible with"
 
 sources:
-  keepa:          {enabled: true,  min_discount: 0.60, tax_rate: 0.091, buyers_premium: 0.00}
+  keepa:          {enabled: false, min_discount: 0.60, tax_rate: 0.091, buyers_premium: 0.00}
+  amazon:
+    enabled: true
+    min_discount: 0.50
+    offer_checks: 4
+    search_terms: ["NVMe SSD", "graphics card", "car audio", "camping tent", "guitar amplifier", "power tool kit"]
+  walmart:
+    enabled: true
+    postal_code: "99216"
+    offer_checks: 3
+    search_terms: ["NVMe SSD clearance", "graphics card rollback", "car audio clearance", "camping clearance", "guitar clearance", "power tools clearance"]
   bestbuy:        {enabled: true,  tax_rate: 0.091, buyers_premium: 0.00}
   buywander:      {enabled: false, tos_ack: false, tax_rate: 0.090, buyers_premium: 0.15, pickup_miles_round_trip: 0}
   bargain_reboot: {enabled: true,  tax_rate: 0.091, buyers_premium: 0.00, delivery_fee_usd: 5.99, free_delivery_over_usd: 35}

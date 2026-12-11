@@ -9,9 +9,12 @@ from .buywander import BuyWanderCollector, parse_buywander
 from .common import SourceError
 from .keepa import KeepaCollector, parse_keepa
 from .local import BargainCollector, VoltageCollector, parse_bargain, parse_voltage
+from .logimu import LogimuCollector, parse_logimu
 
 
 PARSERS = {
+    "amazon": parse_logimu,
+    "walmart": parse_logimu,
     "keepa": parse_keepa,
     "bestbuy": parse_bestbuy,
     "voltage": parse_voltage,
@@ -54,6 +57,8 @@ def make_collectors(settings):
             result[source_id] = KeepaCollector(
                 key, category_ids=_category_ids(settings, source_id, cfg), **options,
             )
+        elif source_id in {"amazon", "walmart"} and getattr(settings, "logimu_api_key", ""):
+            result[source_id] = LogimuCollector(source_id, cfg, settings, **options)
         elif source_id == "bestbuy" and (key := _secret(settings.bestbuy_api_key)):
             options["min_interval_s"] = max(0.5, cfg.min_interval_s)
             result[source_id] = BestBuyCollector(

@@ -272,6 +272,14 @@ CREATE TABLE IF NOT EXISTS token_ledger (
   refill_in_ms INTEGER
 ) STRICT;
 CREATE INDEX IF NOT EXISTS idx_tokens_observed ON token_ledger(observed_at DESC);
+CREATE TABLE IF NOT EXISTS retail_baselines (
+  product_id INTEGER PRIMARY KEY REFERENCES canonical_products(product_id) ON DELETE CASCADE,
+  evidence_json TEXT NOT NULL CHECK (json_valid(evidence_json))
+) STRICT;
+CREATE TABLE IF NOT EXISTS retail_credit_reservations (
+  reserved_at INTEGER PRIMARY KEY,
+  credits INTEGER NOT NULL CHECK (credits > 0)
+) STRICT;
 CREATE TABLE IF NOT EXISTS category_nodes (
   category TEXT NOT NULL,
   term TEXT NOT NULL,
